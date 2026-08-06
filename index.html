@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Draw</title>
+    <link class="favicon-node" rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎟️</text></svg>">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #07070d;
+            --neon-cyan: #00ffff;
+            --neon-purple: #8a2be2;
+            --neon-pink: #ff007f;
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shadow: rgba(0, 0, 0, 0.6);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 20px;
+            background: radial-gradient(circle at 50% 50%, #150f30 0%, var(--bg-primary) 100%);
+            color: #ffffff;
+            font-family: 'Outfit', 'Noto Sans KR', sans-serif;
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            overflow-x: hidden;
+        }
+        .container {
+            width: 100%; max-width: 420px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            padding: 40px 30px;
+            border-radius: 32px;
+            box-shadow: 0 30px 60px var(--glass-shadow);
+            text-align: center; position: relative;
+        }
+        h2 {
+            font-size: 2.2rem; margin: 0 0 10px 0; font-weight: 800;
+            background: linear-gradient(135deg, #ffffff 40%, #ff9ebb 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        p { font-size: 1rem; color: rgba(255,255,255,0.6); margin: 0 0 30px 0; font-weight: 300; }
+        .input-group { position: relative; margin-bottom: 25px; text-align: left; }
+        .input-group label {
+            display: block; font-size: 0.85rem; color: var(--neon-cyan);
+            font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 10px;
+        }
+        .input-group input {
+            width: 100%; background: rgba(0,0,0,0.3);
+            border: 1px solid var(--glass-border);
+            padding: 18px 24px; border-radius: 16px;
+            color: #ffffff; font-size: 1.1rem; outline: none;
+            font-family: inherit; transition: all 0.3s ease;
+        }
+        .input-group input:focus {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.15);
+        }
+        .error-message {
+            color: var(--neon-pink); font-size: 0.85rem;
+            margin-top: 8px; display: none; font-weight: 600;
+        }
+        .submit-btn {
+            width: 100%;
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink));
+            color: #ffffff; border: none; padding: 18px;
+            font-size: 1.15rem; font-weight: 700; border-radius: 16px;
+            cursor: pointer; box-shadow: 0 0 20px rgba(255, 0, 127, 0.3);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            letter-spacing: 1px; margin-top: 10px;
+        }
+        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(255, 0, 127, 0.5); }
+        .submit-btn:active { transform: translateY(0); }
+        .status-card { display: none; animation: fadeIn 0.5s ease forwards; }
+        .status-icon { font-size: 4.5rem; margin-bottom: 24px; animation: bounceIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .status-card h3 { font-size: 1.8rem; margin: 0 0 12px 0; color: #ffffff; }
+        .status-card p { font-size: 1rem; color: rgba(255,255,255,0.7); line-height: 1.6; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            70% { transform: scale(0.9); opacity: 0.9; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 친절한 서버 미설정 안내 배너 */
+        .no-api-banner {
+            display: none;
+            background: rgba(255, 0, 127, 0.12);
+            border: 1px solid rgba(255, 0, 127, 0.3);
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 25px;
+            font-size: 0.9rem;
+            color: #ff9ebb;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        /* 어드민 설정 버튼 (평소엔 숨김) */
+        .admin-btn {
+            display: none;
+            position: fixed; bottom: 18px; right: 18px;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: rgba(255,255,255,0.4);
+            font-size: 0.75rem; padding: 8px 14px;
+            border-radius: 20px; cursor: pointer;
+            transition: all 0.2s; backdrop-filter: blur(10px);
+        }
+        .admin-btn:hover { color: #fff; background: rgba(255,255,255,0.12); }
+
+        /* 설정 모달 */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+            z-index: 100; align-items: center; justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #12102a; border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 24px; padding: 32px; width: 90%; max-width: 400px;
+        }
+        .modal h4 { margin: 0 0 8px 0; font-size: 1.1rem; color: var(--neon-cyan); }
+        .modal p { font-size: 0.85rem; color: rgba(255,255,255,0.5); margin: 0 0 16px 0; }
+        .modal input {
+            width: 100%; background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.15);
+            padding: 14px 18px; border-radius: 12px;
+            color: #fff; font-size: 0.95rem; outline: none;
+            font-family: inherit; margin-bottom: 14px;
+        }
+        .modal input:focus { border-color: var(--neon-cyan); }
+        .modal-actions { display: flex; gap: 10px; }
+        .modal-save {
+            flex: 1; background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink));
+            color: #fff; border: none; padding: 13px;
+            border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 0.95rem;
+        }
+        .modal-cancel {
+            flex: 1; background: rgba(255,255,255,0.07);
+            color: rgba(255,255,255,0.6); border: 1px solid rgba(255,255,255,0.1);
+            padding: 13px; border-radius: 12px; cursor: pointer; font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 서버 URL 미설정 안내 (참가자용 안내 문구) -->
+        <div class="no-api-banner" id="no-api-banner">
+            ⚠️ 현재 추첨 서버가 열려있지 않거나 연결 상태가 불안정합니다.<br>
+            운영자의 안내에 따라 QR코드를 다시 스캔해 주세요.
+        </div>
+
+        <!-- Form view -->
+        <div id="form-view">
+            <h2>JOIN LUCKY DRAW</h2>
+            <p>사번과 나만의 키워드를 입력하여 참여하세요!</p>
+
+            <div class="input-group">
+                <label for="user-id">사번 (Employee ID)</label>
+                <input type="text" id="user-id" placeholder="사번 입력 (예: 20261102)" autocomplete="off">
+                <div class="error-message" id="error-id-msg"></div>
+            </div>
+
+            <div class="input-group">
+                <label for="user-keyword">나만의 키워드 (Keyword)</label>
+                <input type="text" id="user-keyword" placeholder="단어 하나 입력 (예: 도전, 행복, 성장)" autocomplete="off" maxlength="15">
+                <div class="error-message" id="error-kw-msg"></div>
+            </div>
+
+            <button class="submit-btn" onclick="submitParticipant()">추첨 참가하기</button>
+        </div>
+
+        <!-- Success view -->
+        <div class="status-card" id="success-view">
+            <div class="status-icon">🚀</div>
+            <h3>참가 접수 완료!</h3>
+            <p>
+                성공적으로 접수되었습니다.<br>
+                대형 스크린에 내 키워드(<strong id="registered-kw" style="color: var(--neon-cyan);">도전</strong>)가 동동 떠올랐는지 확인하세요!
+            </p>
+        </div>
+    </div>
+
+    <!-- 어드민 설정 버튼 (?admin=true 시에만 노출) -->
+    <button class="admin-btn" id="admin-setting-btn" onclick="openAdminModal()">⚙️ 관리자 설정</button>
+
+    <!-- 어드민 모달 -->
+    <div class="modal-overlay" id="admin-modal">
+        <div class="modal">
+            <h4>🔧 서버 URL 설정</h4>
+            <p>CloudFlare 터널 또는 내부 IP 주소를 입력하세요.<br>예: https://xxxx.trycloudflare.com</p>
+            <input type="text" id="api-url-input" placeholder="https://xxxx.trycloudflare.com">
+            <div class="modal-actions">
+                <button class="modal-save" onclick="saveApiUrl()">저장</button>
+                <button class="modal-cancel" onclick="closeAdminModal()">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ─── API Base URL 결정 로직 ───────────────────────────────────────
+        function getApiBase() {
+            const params = new URLSearchParams(window.location.search);
+            const fromUrl = params.get('api');
+            if (fromUrl) {
+                localStorage.setItem('lucky_draw_api', fromUrl.replace(/\/$/, ''));
+                return fromUrl.replace(/\/$/, '');
+            }
+            const fromStorage = localStorage.getItem('lucky_draw_api');
+            return fromStorage ? fromStorage.replace(/\/$/, '') : null;
+        }
+
+        let API_BASE = getApiBase();
+
+        // ─── UI 권한 제어 (?admin=true 체크) ──────────────────────────────────
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('admin') === 'true') {
+            document.getElementById('admin-setting-btn').style.display = 'block';
+        }
+
+        // 서버 주소가 없을 때 제어
+        if (!API_BASE) {
+            document.getElementById('no-api-banner').style.display = 'block';
+            document.getElementById('form-view').style.opacity = '0.3';
+            document.getElementById('user-id').disabled = true;
+            document.getElementById('user-keyword').disabled = true;
+        }
+
+        // ─── 참가 제출 ────────────────────────────────────────────────────
+        async function submitParticipant() {
+            if (!API_BASE) {
+                alert('현재 추첨 서버에 연결할 수 없습니다.');
+                return;
+            }
+
+            const empInput = document.getElementById('user-id');
+            const kwInput = document.getElementById('user-keyword');
+            const errId = document.getElementById('error-id-msg');
+            const errKw = document.getElementById('error-kw-msg');
+            const employeeId = empInput.value.trim();
+            const keyword = kwInput.value.trim();
+
+            errId.style.display = 'none';
+            errKw.style.display = 'none';
+
+            let valid = true;
+            if (!employeeId) {
+                errId.textContent = '사번을 입력해주세요!';
+                errId.style.display = 'block';
+                valid = false;
+            }
+            if (!keyword) {
+                errKw.textContent = '나를 설명할 단어를 입력해주세요!';
+                errKw.style.display = 'block';
+                valid = false;
+            } else if (keyword.split(/\s+/).length > 2) {
+                errKw.textContent = '단어 위주로 1~2 단어만 입력해 주세요!';
+                errKw.style.display = 'block';
+                valid = false;
+            }
+            if (!valid) return;
+
+            try {
+                const res = await fetch(`${API_BASE}/lucky-draw/api/join`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ employeeId, keyword })
+                });
+                if (res.ok) {
+                    document.getElementById('registered-kw').textContent = keyword;
+                    document.getElementById('form-view').style.display = 'none';
+                    document.getElementById('success-view').style.display = 'block';
+                } else {
+                    const data = await res.json();
+                    if (data.error && data.error.includes('사번')) {
+                        errId.textContent = data.error;
+                        errId.style.display = 'block';
+                    } else {
+                        errKw.textContent = data.error || '참가 중 오류가 발생했습니다.';
+                        errKw.style.display = 'block';
+                    }
+                }
+            } catch(e) {
+                errKw.textContent = '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+                errKw.style.display = 'block';
+            }
+        }
+
+        // ─── 어드민 모달 ──────────────────────────────────────────────────
+        function openAdminModal() {
+            document.getElementById('api-url-input').value = API_BASE || '';
+            document.getElementById('admin-modal').classList.add('show');
+        }
+        function closeAdminModal() {
+            document.getElementById('admin-modal').classList.remove('show');
+        }
+        function saveApiUrl() {
+            const val = document.getElementById('api-url-input').value.trim().replace(/\/$/, '');
+            if (val) {
+                localStorage.setItem('lucky_draw_api', val);
+                API_BASE = val;
+                document.getElementById('no-api-banner').style.display = 'none';
+                document.getElementById('form-view').style.opacity = '1';
+                document.getElementById('user-id').disabled = false;
+                document.getElementById('user-keyword').disabled = false;
+                closeAdminModal();
+                alert('✅ 서버 주소가 성공적으로 설정되었습니다!');
+            } else {
+                alert('URL을 입력해주세요.');
+            }
+        }
+    </script>
+</body>
+</html>
